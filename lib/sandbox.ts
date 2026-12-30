@@ -31,3 +31,27 @@ export async function clearAnalysisData() {
   const sandbox = await getSandbox();
   await sandbox.fs.rm(runDirectory(), { recursive: true, force: true });
 }
+
+// Shared by the store's admin conversations, outside the per-run data directory.
+const memoryFile = "admin-memory.jsonl";
+
+export async function readAdminMemory() {
+  "use step";
+
+  const sandbox = await getSandbox();
+  const file = await sandbox.readFileToBuffer({ path: memoryFile });
+  const notes = new Map<string, string>();
+
+  for (const line of (file?.toString("utf8") ?? "").split("\n")) {
+    if (!line.trim()) continue;
+    const { key, value } = JSON.parse(line);
+    if (typeof key === "string" && typeof value === "string") notes.set(key, value);
+  }
+
+  return Object.fromEntries(notes);
+}
+
+export async function saveAdminMemory(key: string, value: string) {
+  const sandbox = await getSandbox();
+  await sandbox.fs.appendFile(memoryFile, JSON.stringify({ key, value }) + "\n");
+}

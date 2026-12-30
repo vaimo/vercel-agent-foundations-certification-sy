@@ -29,7 +29,7 @@ const SUGGESTIONS = [
 export function AdminAgentChat() {
   const [input, setInput] = useState("");
 
-  const { messages, sendMessage, status, error, regenerate } = useChat<AdminMessage>({
+  const { messages, setMessages, clearError, sendMessage, status, error, regenerate } = useChat<AdminMessage>({
     transport: new WorkflowChatTransport<AdminMessage>({ api: "/admin/api/chat" }),
   });
   const busy = status === "submitted" || status === "streaming";
@@ -68,6 +68,17 @@ export function AdminAgentChat() {
 
       <div className="flex flex-col gap-3 border-t p-3">
         <Suggestions>
+          {messages.length > 0 && (
+            <Suggestion
+              suggestion="New chat"
+              disabled={busy}
+              onClick={() => {
+                setMessages([]);
+                setInput("");
+                clearError();
+              }}
+            />
+          )}
           {SUGGESTIONS.map((s) => (
             <Suggestion key={s} suggestion={s} onClick={ask} disabled={busy} />
           ))}

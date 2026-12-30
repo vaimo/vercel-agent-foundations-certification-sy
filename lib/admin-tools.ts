@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ApiRequestError, getBackOfficeReturns, getBackOfficeSales, getBackOfficeStock, getBackOfficeSupportTickets } from "@/lib/api";
 import { catalogTools, retryTransient } from "@/lib/tools";
 import { formatPrice } from "@/lib/format";
-import { getSandbox, saveData, SandboxWriteError } from "@/lib/sandbox";
+import { getSandbox, saveAdminMemory, saveData, SandboxWriteError } from "@/lib/sandbox";
 
 const date = z.union([z.iso.date(), z.iso.datetime({ offset: true })]).optional();
 const range = { from: date, to: date };
@@ -21,6 +21,23 @@ function failure(error: unknown) {
 }
 
 export const adminTools = {
+  saveMemory: tool({
+    description: "Save one durable store preference, correction or business rule for future admin chats. Reuse its existing key to correct it.",
+    inputSchema: z.object({
+      key: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+      value: z.string().trim().min(1).max(500),
+    }),
+    execute: async ({ key, value }) => {
+      "use step";
+      try {
+        await saveAdminMemory(key, value);
+        return { saved: true };
+      } catch (error) {
+        retryTransient(error);
+        return { error: "Could not confirm that the preference was saved." };
+      }
+    },
+  }),
   bash: tool({
     description: "Run a bash command in an isolated sandbox without network. Write scripts with node -e, not jq. Data tools save JSON files shaped { meta, data } at the returned `file` path, with money in cents.",
     inputSchema: z.object({ command: z.string().min(1).max(10_000) }),
