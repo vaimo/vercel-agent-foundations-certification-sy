@@ -2,6 +2,7 @@ export type OrderStatus =
   | "pending"
   | "paid"
   | "shipped"
+  | "fulfilled"
   | "delivered"
   | "cancelled";
 export type ReturnStatus = "pending" | "approved" | "rejected" | "processed";

@@ -1,7 +1,7 @@
 import { convertToModelMessages, safeValidateUIMessages } from "ai";
 import { z } from "zod";
 import { start } from "workflow/api";
-import { catalogTools } from "@/lib/tools";
+import { shoppingTools } from "@/lib/tools";
 import { chatFlow } from "@/lib/workflows/chat-flow";
 import { chatStream } from "./stream";
 
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return invalidRequest();
   }
 
-  const history = await safeValidateUIMessages({ messages, tools: catalogTools });
+  const history = await safeValidateUIMessages({ messages, tools: shoppingTools });
   if (!history.success) return invalidRequest();
 
   const run = await start(chatFlow, [await convertToModelMessages(history.data)]);

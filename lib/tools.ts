@@ -1,11 +1,14 @@
 import { getStepMetadata } from "workflow";
+import { start } from "workflow/api";
+import { HookConflictError } from "workflow/errors";
+import { returnFlow } from "@/lib/workflows/return-flow";
 import { tool } from "ai";
 import { z } from "zod";
-import { ApiRequestError, getCategories, getProductById, getProducts, getProductStock } from "@/lib/api";
+import { ApiRequestError, getOrder, getCategories, getProductById, getProducts, getProductStock } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 
 function retryTransient(error: unknown) {
-  if (error instanceof ApiRequestError && error.status < 500 && ![408, 429].includes(error.status)) return;
+  if (error instanceof ApiRequestError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) return;
 
   const { attempt, maxAttempts } = getStepMetadata();
   if (attempt < maxAttempts) throw new Error("Temporary catalog failure");
@@ -72,6 +75,7 @@ export const catalogTools = {
           retryTransient(error);
           return null;
         });
+
         return {
           id: product.id,
           name: product.name,
@@ -82,9 +86,46 @@ export const catalogTools = {
         };
       } catch (error) {
         retryTransient(error);
+
         return { error: error instanceof ApiRequestError && error.status === 404
           ? "Product not found."
           : "Product details are temporarily unavailable." };
+      }
+    },
+  }),
+};
+
+export const shoppingTools = {
+  ...catalogTools,
+  returnOrder: tool({
+    description: "Submit a full-order return only when explicitly requested. Use the shopper's order ID and stated reason.",
+    inputSchema: z.object({
+      orderId: z.string().trim().regex(/^[a-zA-Z0-9_-]+$/),
+      reason: z.string().trim().min(3).max(500),
+    }),
+    execute: async ({ orderId, reason }) => {
+      "use step";
+
+      try {
+        const order = await getOrder(orderId);
+        if (order.status !== "fulfilled") return { error: "Only fulfilled orders can be returned." };
+        const items = order.items.map(({ productId, quantity }) => ({ productId, quantity }));
+
+        if (!items.length) return { error: "This order contains no items." };
+
+        await start(returnFlow, [order.id, items, reason], {
+          hook: { token: `return:${order.id}`, minRetention: "24 hours" },
+        });
+
+        return { status: "submitted" as const };
+      } catch (error) {
+        if (HookConflictError.is(error)) return { status: "already_requested" as const };
+        if (error instanceof ApiRequestError && error.status === 404) {
+          return { error: "Order not found. Please check the order ID." };
+        }
+
+        retryTransient(error);
+        return { error: "Could not confirm the return request." };
       }
     },
   }),

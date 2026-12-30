@@ -11,14 +11,24 @@ export function ChatToolResult({ part }: { part: Part }) {
   if (!isToolUIPart(part) || part.type === "dynamic-tool") return null;
 
   if (part.state === "input-streaming" || part.state === "input-available") {
-    return <p role="status" className={note}>Looking up the catalog…</p>;
+    return <p role="status" className={note}>{part.type === "tool-returnOrder" ? "Submitting return…" : "Looking up the catalog…"}</p>;
   }
   if (part.state === "output-error") {
-    return <p role="alert" className={note}>Couldn’t complete that lookup.</p>;
+    return <p role="alert" className={note}>Couldn’t complete this request.</p>;
   }
   if (part.state !== "output-available") return null;
   if ("error" in part.output) {
     return <p role="alert" className={note}>{part.output.error}</p>;
+  }
+
+  if (part.type === "tool-returnOrder") {
+    return (
+      <p role="status" className={note}>
+        {part.output.status === "submitted"
+          ? "Return request submitted for processing."
+          : "A return was already requested for this order."}
+      </p>
+    );
   }
 
   if (part.type === "tool-searchProducts" && "products" in part.output) {
