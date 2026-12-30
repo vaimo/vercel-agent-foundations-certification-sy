@@ -1,5 +1,6 @@
 "use client";
 
+import { ChatWelcome } from "@/components/chat-welcome";
 import { useChat } from "@ai-sdk/react";
 import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
 import { useState } from "react";
@@ -52,8 +53,8 @@ export function AgentChat() {
   });
   const busy = status === "submitted" || status === "streaming";
 
-  const handleSubmit = () => {
-    const text = input.trim();
+  const ask = (prompt: string) => {
+    const text = prompt.trim();
     if (!text || busy) return;
     setInput("");
     void sendMessage({ text });
@@ -62,7 +63,10 @@ export function AgentChat() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Conversation className="flex-1">
-        <ConversationContent>
+        <ConversationContent className="min-h-full">
+          {!messages.length && !busy && !error && (
+            <ChatWelcome agent="shopping" onSelect={ask} />
+          )}
           {messages.map((message) => (
             <Message key={message.id} from={message.role}>
               <MessageContent className={message.role === "assistant" ? "w-full" : undefined}>
@@ -90,7 +94,7 @@ export function AgentChat() {
       </Conversation>
 
       <div className="border-t p-3">
-        <PromptInput onSubmit={handleSubmit}>
+        <PromptInput onSubmit={() => ask(input)}>
           <PromptInputBody>
             <PromptInputTextarea
               value={input}

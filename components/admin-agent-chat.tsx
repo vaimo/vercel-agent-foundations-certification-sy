@@ -1,5 +1,6 @@
 "use client";
 
+import { ChatWelcome } from "@/components/chat-welcome";
 import { useChat } from "@ai-sdk/react";
 import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
@@ -18,13 +19,7 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
-import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
-
-const SUGGESTIONS = [
-  "Show me low-stock items",
-  "What were yesterday's top sellers?",
-  "Summarize this week's revenue",
-];
+import { Suggestion } from "@/components/ai-elements/suggestion";
 
 export function AdminAgentChat() {
   const [input, setInput] = useState("");
@@ -43,7 +38,10 @@ export function AdminAgentChat() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Conversation className="flex-1">
-        <ConversationContent>
+        <ConversationContent className="min-h-full">
+          {!messages.length && !busy && !error && (
+            <ChatWelcome agent="admin" onSelect={ask} />
+          )}
           {messages.map((message) => (
             <Message key={message.id} from={message.role}>
               <MessageContent>
@@ -67,22 +65,18 @@ export function AdminAgentChat() {
       </Conversation>
 
       <div className="flex flex-col gap-3 border-t p-3">
-        <Suggestions>
-          {messages.length > 0 && (
-            <Suggestion
-              suggestion="New chat"
-              disabled={busy}
-              onClick={() => {
-                setMessages([]);
-                setInput("");
-                clearError();
-              }}
-            />
-          )}
-          {SUGGESTIONS.map((s) => (
-            <Suggestion key={s} suggestion={s} onClick={ask} disabled={busy} />
-          ))}
-        </Suggestions>
+        {messages.length > 0 && (
+          <Suggestion
+            className="self-start"
+            suggestion="New chat"
+            disabled={busy}
+            onClick={() => {
+              setMessages([]);
+              setInput("");
+              clearError();
+            }}
+          />
+        )}
         <PromptInput onSubmit={() => ask(input)}>
           <PromptInputBody>
             <PromptInputTextarea
