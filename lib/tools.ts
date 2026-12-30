@@ -19,7 +19,7 @@ export const catalogTools = {
   searchProducts: tool({
     description: "Browse 8 products per page. Use no filters for the full catalog, or filter by English keywords and/or a category slug from getAllCategories.",
     inputSchema: z.object({
-      search: z.string().trim().min(1).nullish(),
+      search: z.string().trim().min(1).nullish().describe("One keyword, such as hoodie. Phrases must match exactly."),
       category: z.string().trim().min(1).nullish(),
       page: z.number().int().positive().nullish(),
     }),
@@ -40,7 +40,7 @@ export const catalogTools = {
         };
       } catch (error) {
         return { error: error instanceof ApiRequestError && error.status === 422
-          ? error.message
+          ? "Please try a different search term."
           : "Product search is temporarily unavailable." };
       }
     },

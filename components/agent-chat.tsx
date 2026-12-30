@@ -8,6 +8,11 @@ import {
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
 import {
+  Message,
+  MessageContent,
+  MessageResponse,
+} from "@/components/ai-elements/message";
+import {
   PromptInput,
   PromptInputBody,
   PromptInputFooter,
@@ -15,11 +20,13 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
+import { ChatToolResult } from "@/components/chat-tool-result";
+import type { ShoppingMessage } from "@/lib/agent";
 
 export function AgentChat() {
   const [input, setInput] = useState("");
 
-  const { messages, sendMessage, status, error, regenerate } = useChat();
+  const { messages, sendMessage, status, error, regenerate } = useChat<ShoppingMessage>();
   const busy = status === "submitted" || status === "streaming";
 
   const handleSubmit = () => {
@@ -34,19 +41,17 @@ export function AgentChat() {
       <Conversation className="flex-1">
         <ConversationContent>
           {messages.map((message) => (
-            <div
-              key={message.id}
-              aria-label={message.role === "user" ? "You" : "Shopping assistant"}
-              className={message.role === "user"
-                ? "ml-auto max-w-[85%] rounded-xl bg-muted px-3 py-2 text-sm"
-                : "mr-auto max-w-full text-sm"}
-            >
-              <div className="whitespace-pre-wrap wrap-anywhere">
+            <Message key={message.id} from={message.role}>
+              <MessageContent className={message.role === "assistant" ? "w-full" : undefined}>
                 {message.parts.map((part, index) =>
-                  part.type === "text" ? <span key={index}>{part.text}</span> : null,
+                  part.type === "text" ? (
+                    <MessageResponse key={index}>{part.text}</MessageResponse>
+                  ) : (
+                    <ChatToolResult key={index} part={part} />
+                  ),
                 )}
-              </div>
-            </div>
+              </MessageContent>
+            </Message>
           ))}
           {status === "submitted" && <p role="status">Thinking…</p>}
           {error && (
