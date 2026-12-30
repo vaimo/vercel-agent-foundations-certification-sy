@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ApiRequestError, getOrder, getCategories, getProductById, getProducts, getProductStock } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 
-function retryTransient(error: unknown) {
+export function retryTransient(error: unknown) {
   if (error instanceof ApiRequestError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) return;
 
   const { attempt, maxAttempts } = getStepMetadata();

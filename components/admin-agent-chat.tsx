@@ -1,15 +1,8 @@
 "use client";
 
-/**
- * Welcome! This is the chat panel you will edit for the workshop!
- *
- * During the workshop you'll connect it to a real agent: swap the
- * local `useState` for `useChat` from the AI SDK, point the form
- * at `sendMessage`, and render each message's `parts` inside
- * `<ConversationContent>`.
- *
- * Workshop docs: https://ship-sf-agent-foundations-docs.vercel.app/docs/admin-setup
- */
+import { useChat } from "@ai-sdk/react";
+import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { useState } from "react";
 import {
   Conversation,
@@ -20,7 +13,6 @@ import {
   PromptInput,
   PromptInputBody,
   PromptInputFooter,
-  type PromptInputMessage,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
@@ -36,22 +28,48 @@ const SUGGESTIONS = [
 export function AdminAgentChat() {
   const [input, setInput] = useState("");
 
-  const handleSubmit = (message: PromptInputMessage) => {};
+  const { messages, sendMessage, status, error, regenerate } = useChat({
+    transport: new WorkflowChatTransport({ api: "/admin/api/chat" }),
+  });
+  const busy = status === "submitted" || status === "streaming";
+
+  function ask(text: string) {
+    if (busy || !text.trim()) return;
+    setInput("");
+    void sendMessage({ text: text.trim() });
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Conversation className="flex-1">
-        <ConversationContent>{null}</ConversationContent>
+        <ConversationContent>
+          {messages.map((message) => (
+            <Message key={message.id} from={message.role}>
+              <MessageContent>
+                {message.parts.map((part, index) =>
+                  part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse> : null
+                )}
+              </MessageContent>
+            </Message>
+          ))}
+          {busy && <p role="status" className="text-sm text-muted-foreground">Checking store data…</p>}
+          {error && (
+            <p role="alert">
+              Couldn’t load the answer.{" "}
+              <button className="underline" onClick={() => void regenerate()}>Try again</button>
+            </p>
+          )}
+        </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
 
       <div className="flex flex-col gap-3 border-t p-3">
         <Suggestions>
           {SUGGESTIONS.map((s) => (
-            <Suggestion key={s} suggestion={s} />
+            <Suggestion key={s} suggestion={s} onClick={ask} disabled={busy} />
           ))}
         </Suggestions>
-        <PromptInput onSubmit={handleSubmit}>
+        <PromptInput onSubmit={() => ask(input)}>
           <PromptInputBody>
             <PromptInputTextarea
               value={input}
@@ -61,7 +79,7 @@ export function AdminAgentChat() {
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit status="ready" disabled={!input.trim()} />
+            <PromptInputSubmit status={status} disabled={busy || !input.trim()} />
           </PromptInputFooter>
         </PromptInput>
       </div>

@@ -10,8 +10,13 @@ export function proxy(request: NextRequest) {
   }
 
   const cookie = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
+
   if (cookie === ADMIN_PASSWORD) {
     return NextResponse.next();
+  }
+
+  if (pathname.startsWith("/admin/api/")) {
+    return new NextResponse("Unauthorized", { status: 401 });
   }
 
   const url = request.nextUrl.clone();
