@@ -1,15 +1,6 @@
 "use client";
 
-/**
- * Welcome! This is the chat panel you will edit for the workshop!
- *
- * During the workshop you'll connect it to a real agent: swap the
- * local `useState` for `useChat` from the AI SDK, point the form
- * at `sendMessage`, and render each message's `parts` inside
- * `<ConversationContent>`.
- *
- * Workshop docs: https://ship-sf-agent-foundations-docs.vercel.app/docs/chat-agent
- */
+import { useChat } from "@ai-sdk/react";
 import { useState } from "react";
 import {
   Conversation,
@@ -20,7 +11,6 @@ import {
   PromptInput,
   PromptInputBody,
   PromptInputFooter,
-  type PromptInputMessage,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
@@ -29,12 +19,45 @@ import {
 export function AgentChat() {
   const [input, setInput] = useState("");
 
-  const handleSubmit = (message: PromptInputMessage) => {};
+  const { messages, sendMessage, status, error, regenerate } = useChat();
+  const busy = status === "submitted" || status === "streaming";
+
+  const handleSubmit = () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+    void sendMessage({ text });
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Conversation className="flex-1">
-        <ConversationContent>{null}</ConversationContent>
+        <ConversationContent>
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              aria-label={message.role === "user" ? "You" : "Shopping assistant"}
+              className={message.role === "user"
+                ? "ml-auto max-w-[85%] rounded-xl bg-muted px-3 py-2 text-sm"
+                : "mr-auto max-w-full text-sm"}
+            >
+              <div className="whitespace-pre-wrap wrap-anywhere">
+                {message.parts.map((part, index) =>
+                  part.type === "text" ? <span key={index}>{part.text}</span> : null,
+                )}
+              </div>
+            </div>
+          ))}
+          {status === "submitted" && <p role="status">Thinking…</p>}
+          {error && (
+            <p role="alert">
+              Couldn’t get a response.{" "}
+              <button type="button" className="underline" onClick={() => void regenerate()}>
+                Try again
+              </button>
+            </p>
+          )}
+        </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
 
@@ -49,7 +72,7 @@ export function AgentChat() {
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit status="ready" disabled={!input.trim()} />
+            <PromptInputSubmit status={status} disabled={busy || !input.trim()} />
           </PromptInputFooter>
         </PromptInput>
       </div>
