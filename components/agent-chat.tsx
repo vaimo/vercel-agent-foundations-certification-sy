@@ -1,6 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
 import { useState } from "react";
 import {
   Conversation,
@@ -23,10 +24,32 @@ import {
 import { ChatToolResult } from "@/components/chat-tool-result";
 import type { ShoppingMessage } from "@/lib/agent";
 
+const storageKey = "shopping-chat";
+type SavedChat = { id?: string; messages: ShoppingMessage[] };
+
 export function AgentChat() {
   const [input, setInput] = useState("");
 
-  const { messages, sendMessage, status, error, regenerate } = useChat<ShoppingMessage>();
+  const [saved] = useState<SavedChat>(() => {
+    return JSON.parse(sessionStorage.getItem(storageKey) ?? "null") ?? { messages: [] };
+  });
+  const { messages, sendMessage, status, error, regenerate } = useChat<ShoppingMessage>({
+    id: saved.id,
+    messages: saved.messages,
+    resume: Boolean(saved.id),
+    transport: new WorkflowChatTransport<ShoppingMessage>({
+      api: "/api/chat",
+      onChatSendMessage(response, { messages }) {
+        const id = response.headers.get("x-workflow-run-id");
+        sessionStorage.setItem(storageKey, JSON.stringify({ id, messages }));
+      },
+    }),
+    onFinish({ messages, isAbort, isDisconnect, isError }) {
+      if (!isAbort && !isDisconnect && !isError) {
+        sessionStorage.setItem(storageKey, JSON.stringify({ messages }));
+      }
+    },
+  });
   const busy = status === "submitted" || status === "streaming";
 
   const handleSubmit = () => {

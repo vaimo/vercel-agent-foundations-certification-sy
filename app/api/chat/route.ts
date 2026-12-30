@@ -1,6 +1,9 @@
-import { createAgentUIStreamResponse, safeValidateUIMessages } from "ai";
+import { convertToModelMessages, safeValidateUIMessages } from "ai";
 import { z } from "zod";
-import { shoppingAgent } from "@/lib/agent";
+import { start } from "workflow/api";
+import { catalogTools } from "@/lib/tools";
+import { chatFlow } from "@/lib/workflows/chat-flow";
+import { chatStream } from "./stream";
 
 // Only the envelope is checked here; `safeValidateUIMessages` checks the parts.
 const chatRequest = z.object({
@@ -36,12 +39,9 @@ export async function POST(request: Request) {
     return invalidRequest();
   }
 
-  const history = await safeValidateUIMessages({ messages, tools: shoppingAgent.tools });
+  const history = await safeValidateUIMessages({ messages, tools: catalogTools });
   if (!history.success) return invalidRequest();
 
-  return createAgentUIStreamResponse({
-    agent: shoppingAgent,
-    uiMessages: history.data,
-    onError: () => "The shopping assistant is unavailable. Please try again.",
-  });
+  const run = await start(chatFlow, [await convertToModelMessages(history.data)]);
+  return chatStream(run.runId);
 }

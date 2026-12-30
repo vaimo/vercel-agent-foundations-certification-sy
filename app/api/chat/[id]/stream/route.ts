@@ -1,13 +1,13 @@
-/**
- * This is where we'll add a route for resuming a stream for an agent chat.
- *
- * During the workshop you will wire this up in the Workflows chapter.
- *
- * Workshop docs: https://ship-sf-agent-foundations-docs.vercel.app/docs/workflow
- */
+import { chatStream } from "../../stream";
 
-export const POST = async () =>
-  new Response(
-    "Not implemented yet — finish the Workflows workshop step to enable this route.",
-    { status: 501 },
-  );
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+
+  const index = Number(new URL(request.url).searchParams.get("startIndex"));
+
+  if (!Number.isSafeInteger(index) || index < 0 || !/^wrun_[\w-]+$/.test(id)) {
+    return new Response("Invalid stream request", { status: 400 });
+  }
+
+  return chatStream(id, index);
+}

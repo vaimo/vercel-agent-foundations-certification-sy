@@ -1,16 +1,27 @@
+import { getStepMetadata } from "workflow";
 import { tool } from "ai";
 import { z } from "zod";
 import { ApiRequestError, getCategories, getProductById, getProducts, getProductStock } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
+
+function retryTransient(error: unknown) {
+  if (error instanceof ApiRequestError && error.status < 500 && ![408, 429].includes(error.status)) return;
+
+  const { attempt, maxAttempts } = getStepMetadata();
+  if (attempt < maxAttempts) throw new Error("Temporary catalog failure");
+}
 
 export const catalogTools = {
   getAllCategories: tool({
     description: "List current store categories, slugs and product counts.",
     inputSchema: z.object({}),
     execute: async () => {
+      "use step";
+
       try {
         return { categories: await getCategories() };
-      } catch {
+      } catch (error) {
+        retryTransient(error);
         return { error: "Categories are temporarily unavailable." };
       }
     },
@@ -24,6 +35,8 @@ export const catalogTools = {
       page: z.number().int().positive().nullish(),
     }),
     execute: async ({ search, category, page }) => {
+      "use step";
+
       try {
         const products = await getProducts({
           search: search ?? undefined,
@@ -39,6 +52,7 @@ export const catalogTools = {
           })),
         };
       } catch (error) {
+        retryTransient(error);
         return { error: error instanceof ApiRequestError && error.status === 422
           ? "Please try a different search term."
           : "Product search is temporarily unavailable." };
@@ -50,9 +64,14 @@ export const catalogTools = {
     description: "Get a product's description, images, price and live availability using its catalog ID or slug.",
     inputSchema: z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]+$/) }),
     execute: async ({ id }) => {
+      "use step";
+
       try {
         const product = await getProductById(id);
-        const stock = await getProductStock(product.id).catch(() => null);
+        const stock = await getProductStock(product.id).catch((error) => {
+          retryTransient(error);
+          return null;
+        });
         return {
           id: product.id,
           name: product.name,
@@ -62,6 +81,7 @@ export const catalogTools = {
           inStock: stock?.inStock ?? null,
         };
       } catch (error) {
+        retryTransient(error);
         return { error: error instanceof ApiRequestError && error.status === 404
           ? "Product not found."
           : "Product details are temporarily unavailable." };

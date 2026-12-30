@@ -1,4 +1,4 @@
-import { gateway, ToolLoopAgent, type InferAgentUIMessage } from "ai";
+import { WorkflowAgent, type InferWorkflowAgentUIMessage } from "@ai-sdk/workflow";
 import { catalogTools } from "@/lib/tools";
 
 const AGENT_MODEL = "openai/gpt-4.1-mini";
@@ -18,10 +18,10 @@ Never claim to have submitted a return.
 Do not request credentials or payment details. Redirect unrelated or
 employee-only questions to shopping and returns.`;
 
-export const shoppingAgent = new ToolLoopAgent({
-  model: gateway(AGENT_MODEL),
+export const shoppingAgent = new WorkflowAgent({
+  model: AGENT_MODEL,
   tools: catalogTools,
   instructions: SHOPPING_INSTRUCTIONS,
 });
 
-export type ShoppingMessage = InferAgentUIMessage<typeof shoppingAgent>;
+export type ShoppingMessage = InferWorkflowAgentUIMessage<typeof shoppingAgent>;

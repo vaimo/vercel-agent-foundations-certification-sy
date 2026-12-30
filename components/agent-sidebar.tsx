@@ -1,11 +1,14 @@
 "use client";
 
-import { AgentChat } from "@/components/agent-chat";
+import dynamic from "next/dynamic";
 import {
   Sidebar,
   SidebarContent,
   SidebarHeader,
 } from "@/components/ui/sidebar";
+
+// The initial conversation comes from this tab's sessionStorage.
+const AgentChat = dynamic(() => import("./agent-chat").then((m) => m.AgentChat), { ssr: false });
 
 export function AgentSidebar() {
   return (
