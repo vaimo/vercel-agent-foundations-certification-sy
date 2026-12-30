@@ -1,11 +1,71 @@
-/**
- * This is where the tools for your agent will live.
- *
- * During the workshop you'll define tools in this file that your agents
- * will choose to run depending on the question or request that is made
- * to them.
- *
- * Workshop docs: https://ship-sf-agent-foundations-docs.vercel.app/docs/tools
- */
+import { tool } from "ai";
+import { z } from "zod";
+import { ApiRequestError, getCategories, getProductById, getProducts, getProductStock } from "@/lib/api";
+import { formatPrice } from "@/lib/format";
 
-export {};
+export const catalogTools = {
+  getAllCategories: tool({
+    description: "List current store categories, slugs and product counts.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      try {
+        return { categories: await getCategories() };
+      } catch {
+        return { error: "Categories are temporarily unavailable." };
+      }
+    },
+  }),
+
+  searchProducts: tool({
+    description: "Browse 8 products per page. Use no filters for the full catalog, or filter by English keywords and/or a category slug from getAllCategories.",
+    inputSchema: z.object({
+      search: z.string().trim().min(1).nullish(),
+      category: z.string().trim().min(1).nullish(),
+      page: z.number().int().positive().nullish(),
+    }),
+    execute: async ({ search, category, page }) => {
+      try {
+        const products = await getProducts({
+          search: search ?? undefined,
+          category: category ?? undefined,
+          page: page ?? 1,
+          limit: 8,
+        });
+        return {
+          page: page ?? 1,
+          hasMorePages: products.length === 8,
+          products: products.map(({ id, name, images, price, currency }) => ({
+            id, name, image: images[0], price: formatPrice(price, currency),
+          })),
+        };
+      } catch (error) {
+        return { error: error instanceof ApiRequestError && error.status === 422
+          ? error.message
+          : "Product search is temporarily unavailable." };
+      }
+    },
+  }),
+
+  getProductDetails: tool({
+    description: "Get a product's description, images, price and live availability using its catalog ID or slug.",
+    inputSchema: z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]+$/) }),
+    execute: async ({ id }) => {
+      try {
+        const product = await getProductById(id);
+        const stock = await getProductStock(product.id).catch(() => null);
+        return {
+          id: product.id,
+          name: product.name,
+          description: product.description,
+          images: product.images,
+          price: formatPrice(product.price, product.currency),
+          inStock: stock?.inStock ?? null,
+        };
+      } catch (error) {
+        return { error: error instanceof ApiRequestError && error.status === 404
+          ? "Product not found."
+          : "Product details are temporarily unavailable." };
+      }
+    },
+  }),
+};

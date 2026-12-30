@@ -1,7 +1,6 @@
 import { createAgentUIStreamResponse, safeValidateUIMessages } from "ai";
 import { z } from "zod";
 import { shoppingAgent } from "@/lib/agent";
-import { MAX_USER_TEXT_LENGTH } from "@/lib/chat-limits";
 
 // Only the envelope is checked here; `safeValidateUIMessages` checks the parts.
 const chatRequest = z.object({
@@ -16,9 +15,7 @@ type ChatMessage = z.infer<typeof chatRequest>["messages"][number];
 const hasContent = ({ parts }: ChatMessage) =>
   parts.some((part) => part.type.startsWith("tool-") || (part.type === "text" && part.text?.trim()));
 
-const isValidUserMessage = ({ parts }: ChatMessage) =>
-  parts.every((part) => part.type === "text") &&
-  parts.reduce((length, part) => length + (part.text?.length ?? 0), 0) <= MAX_USER_TEXT_LENGTH;
+const isTextOnly = ({ parts }: ChatMessage) => parts.every((part) => part.type === "text");
 
 const invalidRequest = () => new Response("Invalid chat request", { status: 400 });
 
@@ -34,12 +31,12 @@ export async function POST(request: Request) {
   if (
     last?.role !== "user" ||
     !hasContent(last) ||
-    !messages.every((message) => message.role !== "user" || isValidUserMessage(message))
+    !messages.every((message) => message.role !== "user" || isTextOnly(message))
   ) {
     return invalidRequest();
   }
 
-  const history = await safeValidateUIMessages({ messages });
+  const history = await safeValidateUIMessages({ messages, tools: shoppingAgent.tools });
   if (!history.success) return invalidRequest();
 
   return createAgentUIStreamResponse({
