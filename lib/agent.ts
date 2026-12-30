@@ -1,7 +1,7 @@
 import { WorkflowAgent, type InferWorkflowAgentUIMessage } from "@ai-sdk/workflow";
 import { shoppingTools } from "@/lib/tools";
 
-export const AGENT_MODEL = "openai/gpt-4.1-mini";
+const AGENT_MODEL = "openai/gpt-4.1-mini";
 const SHOPPING_INSTRUCTIONS = `You are the Vercel Ship Shop shopping assistant.
 Help shoppers clarify what products they want or what they need to return.
 Reply briefly in the shopper's language. Use earlier messages for context.

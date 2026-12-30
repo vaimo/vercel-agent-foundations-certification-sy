@@ -4,6 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { useState } from "react";
+import { BashToolResult, type AdminMessage } from "@/components/bash-tool-result";
 import {
   Conversation,
   ConversationContent,
@@ -28,8 +29,8 @@ const SUGGESTIONS = [
 export function AdminAgentChat() {
   const [input, setInput] = useState("");
 
-  const { messages, sendMessage, status, error, regenerate } = useChat({
-    transport: new WorkflowChatTransport({ api: "/admin/api/chat" }),
+  const { messages, sendMessage, status, error, regenerate } = useChat<AdminMessage>({
+    transport: new WorkflowChatTransport<AdminMessage>({ api: "/admin/api/chat" }),
   });
   const busy = status === "submitted" || status === "streaming";
 
@@ -47,7 +48,9 @@ export function AdminAgentChat() {
             <Message key={message.id} from={message.role}>
               <MessageContent>
                 {message.parts.map((part, index) =>
-                  part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse> : null
+                  part.type === "text" ? <MessageResponse key={index}>{part.text}</MessageResponse>
+                  : part.type === "tool-bash" ? <BashToolResult key={index} part={part} />
+                  : null
                 )}
               </MessageContent>
             </Message>
