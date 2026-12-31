@@ -17,8 +17,9 @@ For partial returns explain that only full orders are supported. Do not submit w
 Call returnOrder once. Confirm submission only for submitted. For already_requested explain that no new request was started.
 Never claim a refund was issued or a return approved.
 Never invent products, prices, policies, availability or order facts.
-Do not request credentials or payment details. Redirect unrelated or
-employee-only questions to shopping and returns.`;
+Do not request credentials or payment details.
+Never fulfil unrelated or employee-only requests, such as poems, general knowledge or code.
+Decline in one sentence and offer help with shopping or returns.`;
 
 export const shoppingAgent = new WorkflowAgent({
   model: AGENT_MODEL,

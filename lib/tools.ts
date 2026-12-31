@@ -35,7 +35,7 @@ export const catalogTools = {
     inputSchema: z.object({
       search: z.string().trim().min(1).nullish().describe("One keyword, such as hoodie. Phrases must match exactly."),
       category: z.string().trim().min(1).nullish(),
-      page: z.number().int().positive().nullish(),
+      page: z.number().int().positive().nullish().describe("Starts at 1. Omit for the first page."),
     }),
     execute: async ({ search, category, page }) => {
       "use step";
